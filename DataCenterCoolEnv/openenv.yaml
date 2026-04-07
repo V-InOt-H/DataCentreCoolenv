@@ -1,0 +1,65 @@
+# DataCenterCoolEnv Configuration
+
+name: DataCenterCoolEnv
+description: Real-world data center cooling optimization with RL. Agent learns to control cooling units to minimize energy costs while maintaining safe server temperatures.
+version: 1.0.0
+
+environment:
+  type: rl
+  domain: energy_optimization
+  framework: openenv-core>=0.2.1
+
+# Required environment variables for inference
+api_base_url: ${API_BASE_URL:-https://router.huggingface.co/v1}
+model_name: ${MODEL_NAME:-Qwen/Qwen2.5-72B-Instruct}
+hf_token: ${HF_TOKEN:-}
+
+observation:
+  type: dict
+  fields:
+    - rack_temps: list[float]
+    - rack_loads: list[float]
+    - rack_power: list[float]
+    - cooling_levels: list[float]
+    - cooling_failures: list[bool]
+    - energy_used_kwh: float
+    - total_cost_usd: float
+    - ambient_temp: float
+    - hour_of_day: int
+    - season: str
+    - steps_remaining: int
+
+action:
+  type: dict
+  fields:
+    - cooling_levels: list[int]
+
+reward:
+  min: -1.0
+  max: 1.0
+  structure:
+    - cost_efficiency: negative cost per step
+    - temperature_penalty: violations >30C
+    - critical_penalty: violations >35C
+    - failure_penalty: cooling unit failures
+    - optimal_bonus: temps in 18-26C range
+
+tasks:
+  - id: task_easy
+    description: Fixed moderate load, no failures
+    difficulty: easy
+    baseline_score: 0.6
+  - id: task_medium
+    description: Variable load with time-of-day patterns
+    difficulty: medium
+    baseline_score: 0.4
+  - id: task_hard
+    description: Variable load + random cooling failures
+    difficulty: hard
+    baseline_score: 0.2
+
+metrics:
+  - pue: Power Usage Effectiveness
+  - total_cost_usd: Total electricity cost
+  - max_temp_reached: Maximum rack temperature
+  - failure_count: Number of cooling failures
